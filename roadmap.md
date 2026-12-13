@@ -1,0 +1,36 @@
+# Roadmap
+- [x] Professional /business route, navigation, business signup, investor/founder workspaces, watchlist and introductions; paid-only priority and daily free rotation enforced in Cloud; public desktop/mobile flows browser-verified
+- [ ] Authenticated funding listing/contact end-to-end check (blocked: permission to create a test account was declined)
+- [x] Import the project and connect it to Lovable Cloud (database, storage, sign-in, AI)
+- [x] Project checkpoints: automatic version before each AI change, compare and one-click restore
+- [x] Mobile preview: QR code that opens the project's public page on a phone
+- [ ] Provider improvements: Gemini grounding, OpenRouter research sources and stricter external-model file protocol
+- [x] Chat home: centered prompt, recent projects, quick-start templates and real plan usage
+- [ ] Current request: personalized chat greeting and precisely centered composer (chat only)
+- [ ] Current request: working multi-file React/TypeScript live preview
+- [x] Cloud terminal works with Daytona's European servers
+- [x] Attach images moved into the + menu; Secrets as a workbench tab and an in-chat card
+- [ ] Preview link: page /preview/$projectId exists; still to do: make the Preview's open-in-new-tab button and address bar use it (replaces about:blank)
+- [ ] Security hardening from the review: Cloud file ownership and download checks, keys passed to terminal commands, owner-only default table rules, secret-file filter before GitHub push and native build, checkpoint size limits
+- [ ] Parallel multi-agent system (agents work at the same time, supervisor merges and checks conflicts)
+- [ ] AI testing agent (opens the app, clicks, fills forms, finds and fixes errors)
+- [ ] AI code review after every build
+- [ ] Visual drag & drop editor
+- [ ] One-click deployment with custom domains
+- [ ] Real-time collaboration with team roles
+- [ ] Old roadmap: chat history pins/folders, daily usage, images to AI, web search, remove prompt suggestions
+
+## Current homepage request
+- [ ] Rebrand visible identity to Codzer without changing the homepage prompt box
+- [ ] Create polished homepage imagery, explanatory sections and giant footer wordmark
+- [ ] Add working About, Privacy and Terms navigation
+- [ ] Verify desktop/mobile appearance and prompt preservation
+
+## Import into this project (current)
+- [x] Database, sign-in and file storage moved to this project's Lovable Cloud (storage: avatars, community-media, chat-images, codzer-cloud)
+- [x] Real phone simulator for mobile app projects (iPhone 15 Pro / Pro Max, Pixel 8, Galaxy S24; rotate, lock, light/dark)
+- [ ] More professional overall look
+- [x] New standout start page with a live phone
+- [ ] Existing data from the old project (accounts, projects, files): waiting for an export from the owner
+- [ ] Keys for optional services (cloud terminal, GitHub builds, external database connect, extra AI providers): waiting for the owner to add them
+- [ ] Owner reports the preview is not working: find the cause and fix

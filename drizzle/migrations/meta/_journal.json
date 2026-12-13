@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797150014706,
+      "tag": "0000_import_codzer_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797150170119,
+      "tag": "0001_profiles_created_by_server_only",
+      "breakpoints": true
+    }
+  ]
+}

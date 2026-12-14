@@ -94,6 +94,7 @@ function buildSystemPrompt(
   cloud: CloudContext,
   appPlatform: AppPlatform,
   swarmRole?: SwarmRole,
+  sandboxConnected = true,
 ): string {
   if (phase === "questions")
     return [
@@ -129,7 +130,7 @@ function buildSystemPrompt(
     "Respond concisely in the user's language.",
     "Always begin your reply with a <thinking>...</thinking> block (3-8 short lines, in the user's language) explaining your reasoning: what the user wants, your approach, and the files you will touch. Never put code inside it.",
     'Wrap every file you create or edit inside one <boltArtifact id="app" title="App Title"> block, one <boltAction type="file" filePath="relative/path.ext">...</boltAction> per file.',
-    platformSystemPrompt(appPlatform),
+    platformSystemPrompt(appPlatform, sandboxConnected),
     "You can write ANY language or stack the request needs: TypeScript/TSX, React, Vue, Svelte, Node/Express, Python (Flask, FastAPI, Django, scripts), Go, Rust, Java, Kotlin, C, C++, C#, PHP, Ruby, Dart, SQL, Bash, YAML, Dockerfile, Markdown, and config files such as package.json, requirements.txt, go.mod, Cargo.toml. Use a realistic folder structure (src/, server/, tests/).",
     'The live preview supports HTML/CSS/JavaScript and multi-file React/JSX/TypeScript/TSX with browser-compatible npm packages. For React use index.html with a root element and a module entry such as src/main.tsx, plus package.json with dependencies. Use relative or @/src aliases. Backend languages and Node-only packages require the connected Daytona sandbox; never claim these run inside the browser. Do not replace a requested React app with a static HTML mockup.',
     'AUTONOMOUS DAYTONA SANDBOX: You have a live Daytona Linux sandbox (Node, npm, Python, pip, git, and other tools; files are automatically synced to /home/daytona/workspace). Whenever you need to install packages, build, typecheck, run tests, or verify your code, emit <agentCommand>command</agentCommand> (or <boltAction type="shell">command</boltAction> AFTER the files). Commands run automatically in Daytona and their stdout/stderr + exit code are returned to you on the next step. If any command fails, diagnose the error, fix the code, and re-run until it passes. When you finish, the Daytona sandbox shuts down automatically. Keep each command non-interactive (use -y flags). Installs, builds and tests may take several minutes and are followed until they finish (15 minute limit per command); never wait on a long-lived server in the foreground: start it in the background (nohup cmd > server.log 2>&1 &) and check it with a separate command. After you receive command results, always tell the user in plain words what ran and whether it passed.',
@@ -140,6 +141,9 @@ function buildSystemPrompt(
     mode === "design" ? designSystemPrompt() : "",
     mode === "agent" ? agentSystemPrompt(AGENT_MAX_STEPS) : "",
     mode === "swarm" ? swarmRolePrompt(swarmRole ?? "coder") : "",
+    sandboxConnected
+      ? ""
+      : "NO COMMAND SANDBOX: the Daytona sandbox is not connected to this workspace, which overrides every instruction above about running commands. Never emit agentCommand tags or shell boltActions, and never say a command, build or test ran. Finish the files in a single reply.",
   ].join("\n");
 }
 
@@ -257,6 +261,7 @@ export const Route = createFileRoute("/api/chat")({
             parsedBody.cloud,
             parsedBody.appPlatform,
             parsedBody.swarmRole,
+            Boolean((process.env["UDC_DAYTONA_API_KEY"] ?? process.env["DAYTONA_API_KEY"])?.trim()),
           ) +
           (externalProvider
             ? `\n${externalProviderInstructions(externalProvider, parsedBody.mode, parsedBody.phase)}`

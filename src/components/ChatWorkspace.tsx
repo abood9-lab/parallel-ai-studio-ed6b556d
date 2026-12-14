@@ -45,7 +45,12 @@ import type {
   ProviderId,
   WorkspaceFile,
 } from "@/lib/types";
-import { inferAppPlatform, type AppPlatform } from "@/lib/app-platforms";
+import {
+  detectPhonePlatform,
+  inferAppPlatform,
+  PHONE_SIMULATOR_PLATFORMS,
+  type AppPlatform,
+} from "@/lib/app-platforms";
 import { BrandLogo } from "@/components/BrandLogo";
 import { ChatComposer } from "@/components/chat/ChatComposer";
 import { ChatHome, type ChatProject } from "@/components/chat/ChatHome";
@@ -234,8 +239,12 @@ export function ChatWorkspace({
   const userInterventionText = useRef("");
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const autoSentRef = useRef(false);
+  // The chat started in this session; its address appearing in the URL must not reload it over the running reply.
+  const liveChatRef = useRef("");
   const filesRef = useRef(files);
   filesRef.current = files;
+  const platformRef = useRef(appPlatform);
+  platformRef.current = appPlatform;
   const nameRef = useRef(projectName);
   nameRef.current = projectName;
   const projectIdRef = useRef(projectId);
@@ -351,6 +360,8 @@ export function ChatWorkspace({
 
   // Open a saved conversation, preferring the saved project files (which keep manual edits) over chat artifacts.
   useEffect(() => {
+    if (chatId && chatId === liveChatRef.current) return;
+    liveChatRef.current = "";
     if (!userId || !chatId || chatId === "new") {
       resetWorkspace();
       return;
@@ -421,6 +432,7 @@ export function ChatWorkspace({
   const ensureChatId = useCallback(() => {
     if (chatIdRef.current) return chatIdRef.current;
     const id = newId("chat");
+    liveChatRef.current = id;
     chatIdRef.current = id;
     setActiveChatId(id);
     return id;
@@ -546,7 +558,7 @@ export function ChatWorkspace({
         body: JSON.stringify({
           provider,
           model,
-          appPlatform,
+          appPlatform: platformRef.current,
           secretNames: secretNamesRef.current,
           cloud: {
             backend: cloudRef.current?.backend ?? "codzer",
@@ -555,7 +567,7 @@ export function ChatWorkspace({
           ...body,
         }),
       }),
-    [session, provider, model, appPlatform],
+    [session, provider, model],
   );
 
   const generate = useCallback(
@@ -582,6 +594,7 @@ export function ChatWorkspace({
       let frame = 0;
       let committed = 0;
       let opened = false;
+      let previewed = false;
       const lastHistory = (): ChatMessage[] =>
         accumulated
           ? [...turnHistory, assistantMessage()]
@@ -614,6 +627,15 @@ export function ChatWorkspace({
           committed = done;
           // Only finished files reach the preview, so half-written scripts never run.
           setFiles((previous) => ({ ...previous, ...complete }));
+          // A phone app opens in the simulator the moment its screens are ready, while the native source keeps streaming.
+          if (
+            !previewed &&
+            PHONE_SIMULATOR_PLATFORMS.includes(platformRef.current) &&
+            Object.keys(complete).some((path) => /\.html?$/i.test(path))
+          ) {
+            previewed = true;
+            setTab("preview");
+          }
         }
       };
 
@@ -815,6 +837,7 @@ export function ChatWorkspace({
           if (commands.length > 0 && step < AGENT_MAX_STEPS) {
             const commandResults: AgentCommandResult[] = [];
             let hadErrors = false;
+            let sandboxMissing = false;
             try {
               const ready = await ensureDaytonaReady();
               if (!ready) {
@@ -843,6 +866,7 @@ export function ChatWorkspace({
               }
             } catch (sandboxError) {
               hadErrors = true;
+              sandboxMissing = sandboxError instanceof Error && /not connected/i.test(sandboxError.message);
               commandResults.push({
                 command: commands[0] ?? "daytona",
                 exitCode: 1,
@@ -854,6 +878,8 @@ export function ChatWorkspace({
             }
 
             if (abortRef.current?.signal.aborted || agentStopRef.current) break;
+            // Without a connected terminal no retry can pass, so the turn ends instead of spending more AI requests.
+            if (sandboxMissing) break;
 
             // The results always go back to the AI, so it reports what happened instead of ending silently.
             history = [
@@ -1187,6 +1213,14 @@ export function ChatWorkspace({
       const text = (textOverride ?? input).trim() || (chosen.length ? "Please inspect the attached images." : "");
       if (!text || streaming || uploading || planning || agentStep > 0 || !session?.access_token) return;
       const turnMode = modeOverride ?? mode;
+      // "Build me a phone app" on the web target switches to a phone target, so the app opens in the simulator.
+      if (platformRef.current === "web" && Object.keys(filesRef.current).length === 0) {
+        const phone = detectPhonePlatform(text);
+        if (phone) {
+          platformRef.current = phone;
+          setAppPlatform(phone);
+        }
+      }
       const currentId = ensureChatId();
       const turnHistory: ChatMessage[] = [
         ...messages,

@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ChatWorkspace } from "@/components/ChatWorkspace";
 
 export const Route = createFileRoute("/chat/$id")({
   head: () => ({
@@ -15,7 +14,7 @@ export const Route = createFileRoute("/chat/$id")({
   component: ChatDetailPage,
 });
 
+// The workspace itself is rendered by the /chat layout, which reads this route's id.
 function ChatDetailPage() {
-  const { id } = Route.useParams();
-  return <ChatWorkspace chatId={id} />;
+  return null;
 }

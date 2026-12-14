@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { ExecutionMode, ProviderId } from "@/lib/types";
 import { isAppPlatform, type AppPlatform } from "@/lib/app-platforms";
-import { ChatWorkspace } from "@/components/ChatWorkspace";
 
 export const Route = createFileRoute("/chat/")({
   validateSearch: (
@@ -50,15 +49,7 @@ export const Route = createFileRoute("/chat/")({
   component: ChatIndexPage,
 });
 
+// The workspace itself is rendered by the /chat layout, which reads this route's search.
 function ChatIndexPage() {
-  const { prompt, provider, model, mode, appPlatform } = Route.useSearch();
-  return (
-    <ChatWorkspace
-      {...(prompt ? { initialPrompt: prompt } : {})}
-      {...(provider ? { initialProvider: provider } : {})}
-      {...(model ? { initialModel: model } : {})}
-      {...(mode ? { initialMode: mode } : {})}
-      {...(appPlatform ? { initialPlatform: appPlatform } : {})}
-    />
-  );
+  return null;
 }

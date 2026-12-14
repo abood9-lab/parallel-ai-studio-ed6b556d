@@ -139,6 +139,25 @@ const NATIVE_BUILD_OUTPUT: Partial<Record<AppPlatform, string>> = {
 /** Targets whose live preview runs inside the phone simulator. */
 export const PHONE_SIMULATOR_PLATFORMS: readonly AppPlatform[] = ["flutter", "android", "ios"];
 
+const PHONE_REQUEST_PATTERNS: ReadonlyArray<[AppPlatform, RegExp]> = [
+  ["flutter", /\bflutter\b|فلاتر/i],
+  ["ios", /\b(?:iphone|ios|swiftui)\b|[اآأ]يفون|ايفون|آي ?او ?اس/i],
+  ["android", /\b(?:android|apk|kotlin)\b|[اأ]ندرويد/i],
+  [
+    "flutter",
+    /\b(?:mobile|phone|smartphone)\s+app(?:lication)?\b|\bapp\s+for\s+(?:mobile|phones?)\b|تطبيق\s+(?:لل|ال)?(?:هاتف|هواتف|تلفون|تليفون|موبايل|جوال|محمول)/i,
+  ],
+];
+
+/**
+ * Reads a phone-app request ("mobile app", "تطبيق تلفون", "Android app") so a workspace still on the
+ * web target opens the phone simulator instead of drawing a fake phone inside a web page.
+ */
+export function detectPhonePlatform(request: string): AppPlatform | null {
+  for (const [platform, pattern] of PHONE_REQUEST_PATTERNS) if (pattern.test(request)) return platform;
+  return null;
+}
+
 export function getAppPlatform(id: AppPlatform): AppPlatformDefinition {
   return APP_PLATFORMS.find((platform) => platform.id === id) ?? APP_PLATFORMS[0]!;
 }
@@ -172,14 +191,16 @@ export function inferAppPlatform(files: Record<string, WorkspaceFile>): AppPlatf
 }
 
 /** Model instructions are derived from the same target definitions used by the UI and tests. */
-export function platformSystemPrompt(id: AppPlatform): string {
+export function platformSystemPrompt(id: AppPlatform, sandboxConnected = true): string {
   const platform = getAppPlatform(id);
   const common = [
     `APPLICATION TARGET: ${platform.label}. ${platform.description}.`,
     `STACK: ${platform.stack}. The selected target is mandatory for generation and verification; do not substitute a web app for a native or Flutter request.`,
     "OUTPUT: create a complete, editable source project that can be downloaded as a ZIP. Include a README.md with exact setup, run and test commands. All source edits must be written with boltAction file tags; never rely on files that exist only inside Daytona.",
     `PROJECT ESSENTIALS: ${platform.requiredFiles.join(", ")}.`,
-    `VERIFICATION: ${platform.verificationCommands.join("; ")}. Use agentCommand tags for checks and repair failures before finishing. Do not claim a check passed unless its exit code is zero.`,
+    sandboxConnected
+      ? `VERIFICATION: ${platform.verificationCommands.join("; ")}. Use agentCommand tags for checks and repair failures before finishing. Do not claim a check passed unless its exit code is zero.`
+      : `VERIFICATION: no command sandbox is connected to this workspace. Never emit agentCommand or shell actions and never claim a check ran; list these commands in README.md for the user instead: ${platform.verificationCommands.join("; ")}.`,
     "Never write binary files, signing certificates, store credentials or fabricated build artifacts as project files.",
   ];
   const buildable = NATIVE_BUILD_OUTPUT[id];
@@ -193,7 +214,7 @@ export function platformSystemPrompt(id: AppPlatform): string {
 
   common.push(
     PHONE_SIMULATOR_PLATFORMS.includes(id)
-      ? "PREVIEW: the live preview is a phone simulator that draws the device, status bar and home indicator itself. Include an index.html that runs inside it as a faithful, fully interactive simulation of the app: the same screens, navigation, sample data, states and platform look (Material 3 for Android and Flutter, iOS style for SwiftUI) as the native source, built with plain HTML, CSS and JavaScript for a 360-430px wide touch screen. Fill the whole viewport edge to edge, use touch-sized controls and screen transitions, and never draw a device frame, a status bar, browser chrome or a project guide inside it. Update it with every change to the native screens so the simulator always matches the Code tab; setup and run instructions belong only in README.md."
+      ? "PREVIEW: the live preview is a phone simulator that draws the device, status bar and home indicator itself. Write index.html as the FIRST file of the artifact, before any native source, so the app opens in the simulator immediately, and keep it self-contained in that one file (inline CSS and JavaScript, nothing that must be downloaded to render). That index.html runs inside it as a faithful, fully interactive simulation of the app: the same screens, navigation, sample data, states and platform look (Material 3 for Android and Flutter, iOS style for SwiftUI) as the native source, built with plain HTML, CSS and JavaScript for a 360-430px wide touch screen. Fill the whole viewport edge to edge, use touch-sized controls and screen transitions, and never draw a device frame, a status bar, browser chrome or a project guide inside it. Update it with every change to the native screens so the simulator always matches the Code tab; setup and run instructions belong only in README.md."
       : "PREVIEW: include a small index.html project guide, not a fake web version of the app. It should summarize the real features, chosen stack and run instructions. The live browser preview displays this guide while the Code tab contains the actual application.",
     "BACKEND: browser-only globals such as codzer, window.CODZER_SUPABASE and window.CODZER_* are unavailable in native apps. Use platform-appropriate SDKs or a documented server API, keep secrets off the device, and never emit cloudSchema for a non-web target.",
   );

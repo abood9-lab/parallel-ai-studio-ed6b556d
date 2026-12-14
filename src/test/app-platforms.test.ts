@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   APP_PLATFORM_IDS,
   appPlatformSchema,
+  detectPhonePlatform,
   getAppPlatform,
   inferAppPlatform,
   isAppPlatform,
@@ -69,5 +70,19 @@ describe("application platforms", () => {
     }
     expect(platformSystemPrompt("desktop")).toContain("project guide, not a fake web version");
     expect(platformSystemPrompt("web")).not.toContain("phone simulator");
+  });
+
+  it("opens the phone simulator when the request asks for a phone app", () => {
+    expect(detectPhonePlatform("اعملي تطبيق تلفون")).toBe("flutter");
+    expect(detectPhonePlatform("Build me a mobile app for tracking water")).toBe("flutter");
+    expect(detectPhonePlatform("خلص ابنيلي تطبيق iphone")).toBe("ios");
+    expect(detectPhonePlatform("اعمل تطبيق اندرويد للمطعم")).toBe("android");
+    expect(detectPhonePlatform("Build a landing page for my bakery")).toBeNull();
+  });
+
+  it("writes the phone screens first and runs no commands without a connected sandbox", () => {
+    expect(platformSystemPrompt("ios")).toContain("index.html as the FIRST file");
+    expect(platformSystemPrompt("ios", false)).toContain("Never emit agentCommand");
+    expect(platformSystemPrompt("ios", true)).toContain("Use agentCommand tags for checks");
   });
 });

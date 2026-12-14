@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BusinessRouteImport } from './routes/business'
+import { Route as ChatRouteImport } from './routes/chat'
 import { Route as CommunityRouteImport } from './routes/community'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as MessagesRouteImport } from './routes/messages'
@@ -51,6 +52,11 @@ const AuthRoute = AuthRouteImport.update({
 const BusinessRoute = BusinessRouteImport.update({
   id: '/business',
   path: '/business',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatRoute = ChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CommunityRoute = CommunityRouteImport.update({
@@ -104,14 +110,14 @@ const ApiModelsRoute = ApiModelsRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChatIndexRoute = ChatIndexRouteImport.update({
-  id: '/chat/',
-  path: '/chat/',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => ChatRoute,
 } as any)
 const ChatIdRoute = ChatIdRouteImport.update({
-  id: '/chat/$id',
-  path: '/chat/$id',
-  getParentRoute: () => rootRouteImport,
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ChatRoute,
 } as any)
 const PreviewProjectIdRoute = PreviewProjectIdRouteImport.update({
   id: '/preview/$projectId',
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/business': typeof BusinessRoute
+  '/chat': typeof ChatRouteWithChildren
   '/community': typeof CommunityRoute
   '/explore': typeof ExploreRoute
   '/messages': typeof MessagesRoute
@@ -206,6 +213,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/business': typeof BusinessRoute
+  '/chat': typeof ChatRouteWithChildren
   '/community': typeof CommunityRoute
   '/explore': typeof ExploreRoute
   '/messages': typeof MessagesRoute
@@ -233,6 +241,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/auth'
     | '/business'
+    | '/chat'
     | '/community'
     | '/explore'
     | '/messages'
@@ -283,6 +292,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/auth'
     | '/business'
+    | '/chat'
     | '/community'
     | '/explore'
     | '/messages'
@@ -309,6 +319,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AuthRoute: typeof AuthRoute
   BusinessRoute: typeof BusinessRoute
+  ChatRoute: typeof ChatRouteWithChildren
   CommunityRoute: typeof CommunityRoute
   ExploreRoute: typeof ExploreRoute
   MessagesRoute: typeof MessagesRoute
@@ -319,11 +330,9 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiEnhancerRoute: typeof ApiEnhancerRoute
   ApiModelsRoute: typeof ApiModelsRoute
-  ChatIdRoute: typeof ChatIdRoute
   PreviewProjectIdRoute: typeof PreviewProjectIdRoute
   ProjectProjectIdRoute: typeof ProjectProjectIdRoute
   UUsernameRoute: typeof UUsernameRoute
-  ChatIndexRoute: typeof ChatIndexRoute
   ApiAdminStorageRoute: typeof ApiAdminStorageRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiPublicCloudProjectIdRoute: typeof ApiPublicCloudProjectIdRoute
@@ -358,6 +367,13 @@ declare module '@tanstack/react-router' {
       path: '/business'
       fullPath: '/business'
       preLoaderRoute: typeof BusinessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat': {
+      id: '/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof ChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/community': {
@@ -432,17 +448,17 @@ declare module '@tanstack/react-router' {
     }
     '/chat/': {
       id: '/chat/'
-      path: '/chat'
+      path: '/'
       fullPath: '/chat/'
       preLoaderRoute: typeof ChatIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ChatRoute
     }
     '/chat/$id': {
       id: '/chat/$id'
-      path: '/chat/$id'
+      path: '/$id'
       fullPath: '/chat/$id'
       preLoaderRoute: typeof ChatIdRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ChatRoute
     }
     '/preview/$projectId': {
       id: '/preview/$projectId'
@@ -496,11 +512,24 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface ChatRouteChildren {
+  ChatIdRoute: typeof ChatIdRoute
+  ChatIndexRoute: typeof ChatIndexRoute
+}
+
+const ChatRouteChildren: ChatRouteChildren = {
+  ChatIdRoute: ChatIdRoute,
+  ChatIndexRoute: ChatIndexRoute,
+}
+
+const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   AuthRoute: AuthRoute,
   BusinessRoute: BusinessRoute,
+  ChatRoute: ChatRouteWithChildren,
   CommunityRoute: CommunityRoute,
   ExploreRoute: ExploreRoute,
   MessagesRoute: MessagesRoute,
@@ -511,11 +540,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   ApiEnhancerRoute: ApiEnhancerRoute,
   ApiModelsRoute: ApiModelsRoute,
-  ChatIdRoute: ChatIdRoute,
   PreviewProjectIdRoute: PreviewProjectIdRoute,
   ProjectProjectIdRoute: ProjectProjectIdRoute,
   UUsernameRoute: UUsernameRoute,
-  ChatIndexRoute: ChatIndexRoute,
   ApiAdminStorageRoute: ApiAdminStorageRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiPublicCloudProjectIdRoute: ApiPublicCloudProjectIdRoute,

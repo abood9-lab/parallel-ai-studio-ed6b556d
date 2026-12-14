@@ -9,7 +9,9 @@ export const Route = createFileRoute("/chat")({
 
 function ChatLayout() {
   const { id } = useParams({ strict: false });
-  const { prompt, provider, model, mode, appPlatform } = useSearch({ strict: false });
+  const { prompt, provider, model, mode: searchMode, appPlatform } = useSearch({ strict: false });
+  // The loose search type also carries the sign-in page's own "mode" values; only workspace modes apply here.
+  const mode = searchMode === "signin" || searchMode === "signup" ? undefined : searchMode;
   return (
     <>
       <ChatWorkspace

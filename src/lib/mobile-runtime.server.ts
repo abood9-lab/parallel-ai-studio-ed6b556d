@@ -79,7 +79,11 @@ export async function expoStatus(id: string): Promise<RuntimeStatus> {
   if (exit.trim())
     return {
       state: "failed",
-      phase: tail.split("\n").findLast((line) => line.startsWith("CODZER:"))?.slice(8) ?? "The app server stopped",
+      phase: tail
+        .split("\n")
+        .filter((line: string) => line.startsWith("CODZER:"))
+        .at(-1)
+        ?.slice(8) ?? "The app server stopped",
       logs: tail,
       url: "",
       expoUrl: "",

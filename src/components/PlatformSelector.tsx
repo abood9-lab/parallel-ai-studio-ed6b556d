@@ -19,6 +19,7 @@ import {
 
 const PLATFORM_ICONS = {
   web: Globe2,
+  expo: Smartphone,
   flutter: MonitorSmartphone,
   android: Smartphone,
   ios: TabletSmartphone,

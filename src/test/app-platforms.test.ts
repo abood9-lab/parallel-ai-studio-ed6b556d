@@ -12,7 +12,7 @@ import { makeWorkspaceFile } from "@/lib/workspace-tools";
 
 describe("application platforms", () => {
   it("supports web, Flutter, native mobile, desktop and general-purpose code", () => {
-    expect(APP_PLATFORM_IDS).toEqual(["web", "flutter", "android", "ios", "desktop", "other"]);
+    expect(APP_PLATFORM_IDS).toEqual(["web", "expo", "flutter", "android", "ios", "desktop", "other"]);
   });
 
   it("validates platform values at the API boundary", () => {
@@ -73,8 +73,10 @@ describe("application platforms", () => {
   });
 
   it("opens the phone simulator when the request asks for a phone app", () => {
-    expect(detectPhonePlatform("اعملي تطبيق تلفون")).toBe("flutter");
-    expect(detectPhonePlatform("Build me a mobile app for tracking water")).toBe("flutter");
+    expect(detectPhonePlatform("اعملي تطبيق تلفون")).toBe("expo");
+    expect(detectPhonePlatform("Build me a mobile app for tracking water")).toBe("expo");
+    expect(detectPhonePlatform("a React Native app")).toBe("expo");
+    expect(detectPhonePlatform("اعمل تطبيق فلاتر")).toBe("flutter");
     expect(detectPhonePlatform("خلص ابنيلي تطبيق iphone")).toBe("ios");
     expect(detectPhonePlatform("اعمل تطبيق اندرويد للمطعم")).toBe("android");
     expect(detectPhonePlatform("Build a landing page for my bakery")).toBeNull();

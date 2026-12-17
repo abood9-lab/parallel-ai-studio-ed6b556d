@@ -27,7 +27,12 @@ import { previewEntry } from "@/lib/preview-project";
 import { CodeRunnerPreview } from "@/components/workbench/CodeRunnerPreview";
 import { answerCloudCall, type CloudConnection } from "@/lib/cloud-bridge";
 import type { WorkspaceFile } from "@/lib/types";
-import type { AppPlatform } from "@/lib/app-platforms";
+import { NATIVE_RUNTIME_PLATFORMS, type AppPlatform } from "@/lib/app-platforms";
+import {
+  NativeRuntimeControls,
+  NativeRuntimeScreen,
+  useNativeRuntime,
+} from "@/components/workbench/NativeRuntime";
 import {
   PHONE_MODELS,
   PhoneSimulator,
@@ -39,6 +44,7 @@ import {
 
 /** Projects for these targets are phone apps, so their preview opens in the phone simulator. */
 const PHONE_PLATFORMS: Partial<Record<AppPlatform, PhoneModelId>> = {
+  expo: "iphone-15-pro",
   flutter: "iphone-15-pro",
   ios: "iphone-15-pro",
   android: "pixel-8",
@@ -104,6 +110,11 @@ export function PreviewFrame({
     }
   }, [platformPhone]);
   const phone = getPhoneModel(phoneId);
+  // Expo projects can run their real source on the cloud runtime instead of the instant simulation.
+  const nativeCapable = NATIVE_RUNTIME_PLATFORMS.includes(platform);
+  const [runMode, setRunMode] = useState<"sim" | "native">("sim");
+  const nativeMode = nativeCapable && runMode === "native" && device === "mobile";
+  const runtime = useNativeRuntime({ active: nativeMode, projectId, ensureProject, files, building });
   const [reloadKey, setReloadKey] = useState(0);
   const [page, setPage] = useState("");
   const [logs, setLogs] = useState<ConsoleEntry[]>([]);
@@ -464,7 +475,30 @@ export function PreviewFrame({
         ref={stageRef}
         className="preview-stage relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3 sm:p-5"
       >
-        {phoneBoot && frameSize ? (
+        {nativeMode && frameSize ? (
+          <div
+            data-testid="phone-simulator"
+            style={{ width: outer.width * scale, height: outer.height * scale, marginBottom: 36 }}
+          >
+            <div
+              className="origin-top-left"
+              style={{ width: outer.width, height: outer.height, transform: `scale(${scale})` }}
+            >
+              <PhoneSimulator
+                model={phone}
+                landscape={landscape}
+                appearance={runtime.status.state === "running" ? appearance : "dark"}
+              >
+                <NativeRuntimeScreen
+                  runtime={runtime}
+                  hasFiles={hasFiles}
+                  building={building}
+                  {...(onFixErrors ? { onFixErrors } : {})}
+                />
+              </PhoneSimulator>
+            </div>
+          </div>
+        ) : phoneBoot && frameSize ? (
           <div
             data-testid="phone-simulator"
             style={{ width: outer.width * scale, height: outer.height * scale, marginBottom: 36 }}
@@ -568,8 +602,29 @@ export function PreviewFrame({
             <Loader2 className="size-3.5 animate-spin text-primary" /> Updating preview
           </div>
         )}
-        {frameSize && (phoneBoot || (hasFiles && !runnerMode)) && (
+        {frameSize && (nativeMode || phoneBoot || (hasFiles && !runnerMode)) && (
           <div className="absolute bottom-2 left-1/2 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-background/90 py-1 pl-1 pr-3 text-[11px] text-muted-foreground shadow-elevated backdrop-blur">
+            {device === "mobile" && nativeCapable && (
+              <div className="flex shrink-0 items-center rounded-full bg-secondary p-0.5" role="group" aria-label="How the app runs">
+                {(
+                  [
+                    ["sim", "Simulation"],
+                    ["native", "Real app"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={runMode === id}
+                    onClick={() => setRunMode(id)}
+                    className={`h-5 rounded-full px-2 font-medium transition-colors ${runMode === id ? "bg-background text-foreground shadow-sm" : "hover:text-foreground"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {nativeMode && <NativeRuntimeControls runtime={runtime} buttonClass={toolButton()} />}
             {device === "mobile" && (
               <>
                 <select
@@ -660,7 +715,11 @@ export function PreviewFrame({
             role="log"
             dir="ltr"
           >
-            {logs.length === 0 ? (
+            {nativeMode ? (
+              <pre className="whitespace-pre-wrap break-words font-mono">
+                {runtime.status.logs || "The app server has not written anything yet."}
+              </pre>
+            ) : logs.length === 0 ? (
               <p className="text-terminal-muted">No console output yet.</p>
             ) : (
               logs.map((entry, index) => (

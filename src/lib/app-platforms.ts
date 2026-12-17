@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { WorkspaceFile } from "@/lib/types";
 
-export const APP_PLATFORM_IDS = ["web", "flutter", "android", "ios", "desktop", "other"] as const;
+export const APP_PLATFORM_IDS = ["web", "expo", "flutter", "android", "ios", "desktop", "other"] as const;
 
 export type AppPlatform = (typeof APP_PLATFORM_IDS)[number];
 export const appPlatformSchema = z.enum(APP_PLATFORM_IDS);
@@ -26,6 +26,15 @@ export const APP_PLATFORMS: readonly AppPlatformDefinition[] = [
     stack: "HTML, CSS, JavaScript, TypeScript, React or the web stack the user requests",
     requiredFiles: ["index.html"],
     verificationCommands: ["Run the relevant build, typecheck and test commands"],
+  },
+  {
+    id: "expo",
+    label: "Expo · React Native",
+    shortLabel: "Expo",
+    description: "Real iPhone and Android apps that run live on a phone with Expo Go",
+    stack: "Expo and React Native with TypeScript",
+    requiredFiles: ["package.json", "app.json", "index.ts", "App.tsx", "README.md"],
+    verificationCommands: ["npm install", "npx expo install --fix", "npx tsc --noEmit"],
   },
   {
     id: "flutter",
@@ -101,6 +110,12 @@ export const PLATFORM_IDEAS: Record<AppPlatform, readonly string[]> = {
     "Personal portfolio",
     "Task manager dashboard",
   ],
+  expo: [
+    "Habit tracker for iPhone and Android",
+    "Expense tracker app",
+    "Workout timer app",
+    "Recipe organizer app",
+  ],
   flutter: [
     "Flutter expense tracker",
     "Flutter fitness app",
@@ -137,14 +152,23 @@ const NATIVE_BUILD_OUTPUT: Partial<Record<AppPlatform, string>> = {
 };
 
 /** Targets whose live preview runs inside the phone simulator. */
-export const PHONE_SIMULATOR_PLATFORMS: readonly AppPlatform[] = ["flutter", "android", "ios"];
+export const PHONE_SIMULATOR_PLATFORMS: readonly AppPlatform[] = [
+  "expo",
+  "flutter",
+  "android",
+  "ios",
+];
+
+/** Targets whose real source runs on the cloud runtime and opens on a phone with Expo Go. */
+export const NATIVE_RUNTIME_PLATFORMS: readonly AppPlatform[] = ["expo"];
 
 const PHONE_REQUEST_PATTERNS: ReadonlyArray<[AppPlatform, RegExp]> = [
+  ["expo", /\b(?:expo|react[\s-]?native)\b/i],
   ["flutter", /\bflutter\b|فلاتر/i],
   ["ios", /\b(?:iphone|ios|swiftui)\b|[اآأ]يفون|ايفون|آي ?او ?اس/i],
   ["android", /\b(?:android|apk|kotlin)\b|[اأ]ندرويد/i],
   [
-    "flutter",
+    "expo",
     /\b(?:mobile|phone|smartphone)\s+app(?:lication)?\b|\bapp\s+for\s+(?:mobile|phones?)\b|تطبيق\s+(?:لل|ال)?(?:هاتف|هواتف|تلفون|تليفون|موبايل|جوال|محمول)/i,
   ],
 ];
@@ -169,6 +193,14 @@ export function isAppPlatform(value: unknown): value is AppPlatform {
 /** Infers an existing project's target so reopening it never silently switches back to web. */
 export function inferAppPlatform(files: Record<string, WorkspaceFile>): AppPlatform {
   const paths = Object.keys(files).map((path) => path.toLowerCase());
+  if (
+    Object.values(files).some(
+      (file) =>
+        (file.path.toLowerCase() === "package.json" && /"expo"\s*:/.test(file.content)) ||
+        (file.path.toLowerCase() === "app.json" && /"expo"\s*:/.test(file.content)),
+    )
+  )
+    return "expo";
   if (paths.some((path) => path === "pubspec.yaml" || path.endsWith(".dart"))) return "flutter";
   if (paths.some((path) => path.endsWith("androidmanifest.xml") || path.endsWith(".kt")))
     return "android";
@@ -219,7 +251,13 @@ export function platformSystemPrompt(id: AppPlatform, sandboxConnected = true): 
     "BACKEND: browser-only globals such as codzer, window.CODZER_SUPABASE and window.CODZER_* are unavailable in native apps. Use platform-appropriate SDKs or a documented server API, keep secrets off the device, and never emit cloudSchema for a non-web target.",
   );
 
-  if (id === "flutter") {
+  if (id === "expo") {
+    common.push(
+      "EXPO: besides the index.html simulation, write a real Expo project in TypeScript that runs unchanged on iPhone, Android and the web runtime: package.json, app.json, index.ts (registerRootComponent(App) from expo), App.tsx and screens under src/. Use only React Native components and Expo SDK modules, StyleSheet styles, safe-area handling and touch-sized controls; never use DOM elements, CSS files or browser-only APIs in the app source.",
+      'EXPO PACKAGES: package.json sets "main": "index.ts", a "start" script running `expo start`, and these dependencies: "expo": "~58.0.0" plus react, react-dom, react-native, react-native-web, @expo/metro-runtime and every other Expo-managed package written with the version "*" — the runtime pins them to the versions that match the SDK with `npx expo install --fix`, so never guess their numbers. app.json needs expo.name, expo.slug, expo.version, expo.orientation and expo.web.bundler set to "metro". Do not add native folders (android/, ios/) or packages that need a custom native build, because the app must open in Expo Go.',
+      "EXPO RUNTIME: the Preview tab can run this exact project on a cloud Metro server, show it inside the phone and give a QR code for Expo Go. Keep App.tsx importable at all times so a fast refresh never leaves a blank screen.",
+    );
+  } else if (id === "flutter") {
     common.push(
       "FLUTTER: use null-safe Dart, a responsive Material 3 interface, sensible screen navigation and at least one meaningful widget test. Support Android and iOS by default and add Windows, macOS or Linux when requested.",
       "If platform runner directories are not emitted, README.md must begin setup with `flutter create --platforms=android,ios .` (add the requested desktop platforms), which preserves lib/ and test/. Include this exact regeneration step rather than pretending runner files were generated.",

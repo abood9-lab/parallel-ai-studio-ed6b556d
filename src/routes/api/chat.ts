@@ -314,7 +314,7 @@ export const Route = createFileRoute("/api/chat")({
             return streamOpenAICompatible(
               "https://api.groq.com/openai/v1/chat/completions",
               key,
-              parsedBody.model || "llama-3.3-70b-versatile",
+              parsedBody.model || "openai/gpt-oss-120b",
               multimodalMessages,
             );
           }

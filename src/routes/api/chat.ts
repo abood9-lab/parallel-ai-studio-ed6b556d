@@ -135,7 +135,7 @@ function buildSystemPrompt(
     "You can write ANY language or stack the request needs: TypeScript/TSX, React, Vue, Svelte, Node/Express, Python (Flask, FastAPI, Django, scripts), Go, Rust, Java, Kotlin, C, C++, C#, PHP, Ruby, Dart, SQL, Bash, YAML, Dockerfile, Markdown, and config files such as package.json, requirements.txt, go.mod, Cargo.toml. Use a realistic folder structure (src/, server/, tests/).",
     'The live preview supports HTML/CSS/JavaScript and multi-file React/JSX/TypeScript/TSX with browser-compatible npm packages. For React use index.html with a root element and a module entry such as src/main.tsx, plus package.json with dependencies. Use relative or @/src aliases. Backend languages and Node-only packages require the connected Daytona sandbox; never claim these run inside the browser. Do not replace a requested React app with a static HTML mockup.',
     'AUTONOMOUS DAYTONA SANDBOX: You have a live Daytona Linux sandbox (Node, npm, Python, pip, git, and other tools; files are automatically synced to /home/daytona/workspace). Whenever you need to install packages, build, typecheck, run tests, or verify your code, emit <agentCommand>command</agentCommand> (or <boltAction type="shell">command</boltAction> AFTER the files). Commands run automatically in Daytona and their stdout/stderr + exit code are returned to you on the next step. If any command fails, diagnose the error, fix the code, and re-run until it passes. When you finish, the Daytona sandbox shuts down automatically. Keep each command non-interactive (use -y flags). Installs, builds and tests may take several minutes and are followed until they finish (15 minute limit per command); never wait on a long-lived server in the foreground: start it in the background (nohup cmd > server.log 2>&1 &) and check it with a separate command. After you receive command results, always tell the user in plain words what ran and whether it passed.',
-    "If the conversation contains an approved plan, implement it faithfully. Write one or two short sentences before the artifact and a short summary after it; never paste file contents outside the artifact.",
+    "If the conversation contains an approved plan, implement it faithfully. After the thinking block and before the artifact, tell the user in one to three short plain sentences, in their language, what you are about to do right now and which parts you start with (for example the data, the theme and the screens). When you continue after command results, say what you do next in one sentence first. End with a short summary after the artifact; never paste file contents outside the artifact.",
     'When private API credentials are required, emit <secretRequest>{"secrets":[{"name":"SERVICE_API_KEY","reason":"Explain what service needs this key in the user\'s language"}]}</secretRequest>. Ask ONLY for names not already configured. Never ask the user to paste values in chat. Never embed keys, .env files, or private credentials in generated code. Secrets are available ONLY as server-side environment variables in Daytona commands, NEVER in the browser preview. For a private API, explain that a server-side integration is required; do not pretend a browser-only app can securely use the key.',
     "Write files one at a time with complete boltAction closing tags so users see code as you write. Preserve the supplied current files when editing.",
     mode === "design" || appPlatform !== "web" ? "" : cloudPrompt(cloud),
@@ -324,27 +324,44 @@ export const Route = createFileRoute("/api/chat")({
           const key = process.env["GEMINI_API_KEY"]?.trim();
           if (key) {
             const geminiModel = parsedBody.model || "gemini-2.5-flash";
-            const res = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:streamGenerateContent?alt=sse`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-                body: JSON.stringify({
-                  systemInstruction: { parts: [{ text: systemPrompt }] },
-                  ...(researchEnabled ? { tools: geminiResearchTools(true) } : {}),
-                  contents: fullMessages.filter((m) => m.role !== "system").map((m) => ({
-                    role: m.role === "assistant" ? "model" : "user",
-                    parts: [{ text: m.content }, ...(parsedBody.messages.find((original) => original === m)?.attachments ?? []).flatMap((image) => {
-                      const url = imageUrls.get(image.path);
-                      return url ? [{ fileData: { mimeType: image.path.endsWith(".jpg") ? "image/jpeg" : image.path.endsWith(".gif") ? "image/gif" : image.path.endsWith(".webp") ? "image/webp" : "image/png", fileUri: url } }] : [];
-                    })],
-                  })),
-                }),
-              },
-            );
+            const geminiBody = {
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: fullMessages.filter((m) => m.role !== "system").map((m) => ({
+                role: m.role === "assistant" ? "model" : "user",
+                parts: [{ text: m.content }, ...(parsedBody.messages.find((original) => original === m)?.attachments ?? []).flatMap((image) => {
+                  const url = imageUrls.get(image.path);
+                  return url ? [{ fileData: { mimeType: image.path.endsWith(".jpg") ? "image/jpeg" : image.path.endsWith(".gif") ? "image/gif" : image.path.endsWith(".webp") ? "image/webp" : "image/png", fileUri: url } }] : [];
+                })],
+              })),
+            };
+            const askGemini = (withSearch: boolean) =>
+              fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:streamGenerateContent?alt=sse`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+                  body: JSON.stringify(
+                    withSearch ? { ...geminiBody, tools: geminiResearchTools(true) } : geminiBody,
+                  ),
+                },
+              );
+            let res = await askGemini(researchEnabled);
+            // Google meters web search separately from text; when only the search quota or
+            // permission is refused, answer without search instead of failing the request.
+            if (!res.ok && researchEnabled && [400, 403, 429].includes(res.status)) {
+              console.warn("[api/chat] Gemini refused web search, retrying without it", res.status);
+              await res.body?.cancel().catch(() => undefined);
+              res = await askGemini(false);
+            }
             if (!res.ok) {
+              console.error("[api/chat] Gemini request failed", res.status);
               return Response.json(
-                { error: "Gemini provider request failed" },
+                {
+                  error:
+                    res.status === 429
+                      ? "Gemini's usage limit for this key is used up. Try again shortly or pick another model."
+                      : "Gemini provider request failed",
+                },
                 { status: res.status },
               );
             }

@@ -1,6 +1,8 @@
 import { ChatImages } from "@/components/chat/ChatImages";
 import { SecretRequestCard } from "@/components/chat/SecretRequestCard";
 import { ResearchActivity } from "@/components/chat/ResearchActivity";
+import { AgentActionsBar, AgentGlyph, AgentWorking } from "@/components/chat/AgentWorking";
+import { agentActions, currentActivity } from "@/lib/agent-activity";
 import { queueTerminalCommands } from "@/lib/terminal-queue";
 import { memo, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
@@ -10,7 +12,6 @@ import {
   Check,
   ChevronRight,
   FilePlus2,
-  Sparkles,
   Terminal,
   ClipboardList,
   Copy,
@@ -104,18 +105,21 @@ function ChatMessageItemBase({
 
   const isPlan = message.kind === "plan";
   const missingSecrets = parsed.secrets.filter((secret) => !savedSecrets.includes(secret.name));
-  const thinking = active && !parsed.text && parsed.artifacts.length === 0 && !parsed.thinking;
   const reasoning = parsed.thinking;
   const reasoningLive = active && reasoning && !reasoning.done;
   const totalFiles = parsed.artifacts.reduce((n, a) => n + a.files.length, 0);
   const totalCommands = parsed.artifacts.reduce((n, a) => n + a.commands.length, 0);
-  const phase = !active
-    ? "done"
-    : parsed.artifacts.length
-      ? "code"
-      : reasoningLive || !parsed.text
-        ? "think"
-        : "write";
+  const progress = {
+    searched: Boolean(message.search),
+    searching: active && message.search?.status === "searching",
+    thought: Boolean(reasoning),
+    thinking: Boolean(reasoningLive),
+    files: parsed.artifacts.flatMap((a) => a.files.map((file) => file.path)),
+    commands: parsed.artifacts.flatMap((a) => a.commands),
+    livePath: active ? livePath : "",
+  };
+  const actions = agentActions(progress);
+  const activity = currentActivity(progress);
 
   const body = parsed.text ? (
     <div dir="auto" className="markdown-body">
@@ -138,14 +142,12 @@ function ChatMessageItemBase({
               </p>
             </div>
           </div>
-          {active && <Loader2 className="size-4 animate-spin text-primary" />}
+          {active && <AgentGlyph />}
         </header>
         <div className="space-y-3 px-5 py-5">
           <ResearchActivity search={message.search} sources={message.sources} active={active} />
           {body ?? (
-            <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" /> Thinking through your answers…
-            </span>
+            <AgentWorking activity={{ kind: "work", label: "Thinking through your answers" }} />
           )}
         </div>
         {!active && parsed.text && (
@@ -174,57 +176,7 @@ function ChatMessageItemBase({
   return (
     <div className="group space-y-3">
       <ResearchActivity search={message.search} sources={message.sources} active={active} />
-      {thinking && !message.search && (
-        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin text-primary" /> Reading your request…
-        </span>
-      )}
-
-      {(reasoning || parsed.artifacts.length > 0) && (
-        <ol className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
-          {(
-            [
-              ["think", "Thinking", Brain],
-              ["code", "Writing code", FileCode2],
-              ["done", "Ready", Sparkles],
-            ] as const
-          ).map(([key, label, Icon], i) => {
-            const order = ["think", "write", "code", "done"];
-            const current = order.indexOf(phase);
-            const mine = order.indexOf(key);
-            const state =
-              mine < current
-                ? "past"
-                : mine === current || (key === "think" && phase === "write")
-                  ? "now"
-                  : "next";
-            return (
-              <li key={key} className="flex items-center gap-1.5">
-                {i > 0 && <span className="h-px w-4 bg-border" />}
-                <span
-                  className={
-                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 transition-colors " +
-                    (state === "now"
-                      ? "border-primary/40 bg-brand-accent-soft text-primary"
-                      : state === "past"
-                        ? "border-border bg-card text-foreground"
-                        : "border-dashed border-border text-muted-foreground")
-                  }
-                >
-                  {state === "now" && active ? (
-                    <Loader2 className="size-3 animate-spin" />
-                  ) : state === "past" || (state === "now" && !active) ? (
-                    <Check className="size-3 text-success" />
-                  ) : (
-                    <Icon className="size-3" />
-                  )}
-                  {label}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      <AgentActionsBar actions={actions} />
 
       {reasoning && (
         <details
@@ -339,6 +291,8 @@ function ChatMessageItemBase({
           )}
         </div>
       ))}
+
+      {active && <AgentWorking activity={activity} />}
 
       {!active && (totalFiles > 0 || totalCommands > 0) && (
         <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">

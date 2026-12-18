@@ -2135,3 +2135,77 @@
     left: 100%;
   }
 }
+
+/* Assistant "working" indicator in chat. */
+.agent-glyph {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5px;
+  width: 15px;
+  height: 15px;
+}
+.agent-glyph i {
+  border-radius: 1.5px;
+  background: var(--primary);
+  opacity: 0.25;
+  animation: agent-glyph-pulse 1.3s ease-in-out infinite;
+}
+@keyframes agent-glyph-pulse {
+  0%,
+  100% {
+    opacity: 0.22;
+    transform: scale(0.78);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 6px var(--brand-accent-soft);
+  }
+}
+.agent-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--muted-foreground) 0%,
+    var(--muted-foreground) 35%,
+    var(--primary) 50%,
+    var(--muted-foreground) 65%,
+    var(--muted-foreground) 100%
+  );
+  background-size: 220% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: agent-shimmer 2.4s linear infinite;
+}
+@keyframes agent-shimmer {
+  from {
+    background-position: 110% 0;
+  }
+  to {
+    background-position: -110% 0;
+  }
+}
+.agent-action {
+  display: inline-flex;
+  animation: agent-action-in 0.25s ease-out both;
+}
+@keyframes agent-action-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-glyph i,
+  .agent-shimmer,
+  .agent-action {
+    animation: none;
+  }
+  .agent-glyph i {
+    opacity: 0.8;
+  }
+  .agent-shimmer {
+    color: var(--muted-foreground);
+    background-image: none;
+  }
+}

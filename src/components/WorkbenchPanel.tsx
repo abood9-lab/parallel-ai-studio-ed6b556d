@@ -1,5 +1,5 @@
 import type { AppPlatform } from "@/lib/app-platforms";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3,
   ChevronDown,
@@ -53,6 +53,7 @@ type FileMap = Record<string, WorkspaceFile>;
 interface WorkbenchPanelProps {
   /** What the project is being built for; phone targets preview in the phone simulator. */
   platform?: AppPlatform;
+  initialFilePath?: string;
   files: FileMap;
   /** Files as the AI has written them so far, including the unfinished one. */
   liveFiles: FileMap | null;
@@ -118,11 +119,17 @@ export function WorkbenchPanel(props: WorkbenchPanelProps) {
     saving,
     persisted,
   } = props;
-  const [selectedPath, setSelectedPath] = useState("");
+  const [selectedPath, setSelectedPath] = useState(props.initialFilePath ?? "");
   const [cloudSection, setCloudSection] = useState<Exclude<MoreItem, "terminal">>("database");
   const [undo, setUndo] = useState<FileMap[]>([]);
   const [redo, setRedo] = useState<FileMap[]>([]);
   const uploadRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (props.initialFilePath) {
+      setSelectedPath(props.initialFilePath);
+    }
+  }, [props.initialFilePath]);
 
   const shownFiles = useMemo(
     () => (streaming && liveFiles ? { ...files, ...liveFiles } : files),

@@ -42,7 +42,7 @@ interface ChatMessageItemProps {
   busy: boolean;
   livePath: string;
   savedSecrets: string[];
-  onOpenWorkbench: () => void;
+  onOpenWorkbench: (filePath?: string) => void;
   onBuildPlan: () => void;
   onOpenSecrets: () => void;
   ensureProject: () => Promise<string>;
@@ -206,7 +206,7 @@ function ChatMessageItemBase({
         >
           <button
             type="button"
-            onClick={onOpenWorkbench}
+            onClick={() => onOpenWorkbench()}
             className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-secondary/60"
           >
             <span className="flex min-w-0 items-center gap-3">
@@ -235,7 +235,14 @@ function ChatMessageItemBase({
               {artifact.files.map((file, index) => {
                 const writing = active && file.path === livePath;
                 return (
-                  <li key={`${file.path}-${index}`} className="flex items-center gap-2.5 py-1">
+                  <li
+                    key={`${file.path}-${index}`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => onOpenWorkbench(file.path)}
+                    onKeyDown={(e) => e.key === "Enter" && onOpenWorkbench(file.path)}
+                    className="group flex cursor-pointer items-center gap-2.5 rounded px-1 py-1 transition-colors hover:bg-secondary/80"
+                  >
                     <span
                       className={
                         "flex size-5 shrink-0 items-center justify-center rounded-md " +
@@ -253,7 +260,8 @@ function ChatMessageItemBase({
                     <span className="text-muted-foreground">{writing ? "Writing" : "Created"}</span>
                     <span
                       className={
-                        "truncate font-mono " + (writing ? "text-foreground" : "text-foreground/80")
+                        "truncate font-mono transition-colors group-hover:text-primary " +
+                        (writing ? "text-foreground" : "text-foreground/80")
                       }
                     >
                       {file.path}

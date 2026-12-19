@@ -176,6 +176,7 @@ export function ChatWorkspace({
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [workbenchOpen, setWorkbenchOpen] = useState(initialMode === "design");
   const [tab, setTab] = useState<WorkbenchTab>("preview");
+  const [activeFilePath, setActiveFilePath] = useState("");
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   useEffect(() => {
     const open = () => {
@@ -1292,7 +1293,13 @@ export function ChatWorkspace({
     void sendMessage("Build the project now, following the approved plan above.", "build");
   }, [sendMessage]);
 
-  const openWorkbench = useCallback(() => setWorkbenchOpen(true), []);
+  const openWorkbench = useCallback((filePath?: string) => {
+    setWorkbenchOpen(true);
+    if (filePath) {
+      setTab("code");
+      setActiveFilePath(filePath);
+    }
+  }, []);
   const openSecrets = useCallback(() => {
     setWorkbenchOpen(true);
     setTab("secrets");
@@ -1774,6 +1781,7 @@ export function ChatWorkspace({
               <WorkbenchPanel
                 key="workbench"
                 platform={appPlatform}
+                initialFilePath={activeFilePath}
                 designMode={mode === "design"}
                 onDesignModeChange={(active) => setMode(active ? "design" : "build")}
                 onDesignEdit={(instruction) => void sendMessage(instruction, "design")}
